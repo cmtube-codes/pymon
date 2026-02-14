@@ -1,8 +1,10 @@
-from random import random, choice
+from random import random, choice, shuffle
 from Monsters.BasMon import BaseMonster
 from Monsters import *
 import logging
 import time
+from player import Player, Trainer
+
 
 logging.basicConfig(
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -17,48 +19,51 @@ LOGGER.setLevel(logging.DEBUG)
 
 
 
-def battle(player_monster: BaseMonster, ai_monster: BaseMonster):
+def battle(player_monster: BaseMonster, ai_monster: BaseMonster, player: Player) -> int:
     # LOGGER.debug(f"Battle starts between {player_monster.name} and {ai_monster.name}!")
-    while player_monster.is_alive() and ai_monster.is_alive():
-        if player_monster.speed >= ai_monster.speed:
-            exit_code = player_turn(player_monster, ai_monster)
-            if exit_code == 31:
-                print(f"{player_monster.name} fled the battle!")
-                return 31  # Player fled
+    while player.battle_selected_monster.is_alive() and ai_monster.is_alive():
+        if player.battle_selected_monster.speed >= ai_monster.speed:
+            player.player_turn(ai_monster)
+
+            # exit_code = player_turn(player_monster, ai_monster, player)
+            # if exit_code == 31:
+            #     print(f"{player_monster.name} fled the battle!")
+            #     return 31  # Player fled
             if not ai_monster.is_alive():
                 print(f"{ai_monster.name} has been defeated!")
                 break
             time.sleep(1)  # Add a small delay for better readability
-            ai_turn(player_monster, ai_monster)
-            if not player_monster.is_alive():
-                print(f"{player_monster.name} has been defeated!")
+            ai_turn(player.battle_selected_monster, ai_monster)
+            if not player.battle_selected_monster.is_alive():
+                print(f"{player.battle_selected_monster.name} has been defeated!")
                 break
             time.sleep(3)  # Add a small delay for better readability
         else:
-            ai_turn(player_monster, ai_monster)
-            if not player_monster.is_alive():
-                print(f"{player_monster.name} has been defeated!")
+            ai_turn(player.battle_selected_monster, ai_monster)
+            if not player.battle_selected_monster.is_alive():
+                print(f"{player.battle_selected_monster.name} has been defeated!")
                 break
             time.sleep(3)  # Add a small delay for better readability
-            exit_code = player_turn(player_monster, ai_monster)
-            if exit_code == 31:
-                print(f"{player_monster.name} fled the battle!")
-                return 31  # Player fled
+            player.player_turn(ai_monster)
+            # exit_code = player_turn(player_monster, ai_monster, player)
+            # if exit_code == 31:
+            #     print(f"{player_monster.name} fled the battle!")
+            #     return 31  # Player fled
             if not ai_monster.is_alive():
                 print(f"{ai_monster.name} has been defeated!")
                 break
             time.sleep(1)  # Add a small delay for better readability
 
-        if player_monster.status_effect != StatusEffect.NONE or ai_monster.status_effect != StatusEffect.NONE:
+        if player.battle_selected_monster.status_effect != StatusEffect.NONE or ai_monster.status_effect != StatusEffect.NONE:
             print("-----------------------------")
-            check_status_effects(player_monster, opponent=ai_monster)
-            check_status_effects(ai_monster, opponent=player_monster)
+            check_status_effects(player.battle_selected_monster, opponent=ai_monster)
+            check_status_effects(ai_monster, opponent=player.battle_selected_monster)
 
-    if not player_monster.is_alive() and not ai_monster.is_alive():
+    if not player.battle_selected_monster.is_alive() and not ai_monster.is_alive():
         return 2  # Both monsters fainted, it's a draw
-    elif not player_monster.is_alive() and ai_monster.is_alive():
+    elif not player.battle_selected_monster.is_alive() and ai_monster.is_alive():
         return 1  # AI wins
-    elif player_monster.is_alive() and not ai_monster.is_alive():
+    elif player.battle_selected_monster.is_alive() and not ai_monster.is_alive():
         return 0  # Player wins
     else:
         return 31  # Player fled or battle ended in a draw due to status effects
@@ -66,7 +71,7 @@ def battle(player_monster: BaseMonster, ai_monster: BaseMonster):
 
 
 
-def player_turn(monster: BaseMonster, opponent: BaseMonster):
+def player_turn(monster: BaseMonster, opponent: BaseMonster, player: Player):
     print("-----------------------------")
     if monster.status_effect == StatusEffect.FREEZE:
         print(f"{monster.name} is frozen solid and cannot move!")
@@ -90,6 +95,7 @@ def player_turn(monster: BaseMonster, opponent: BaseMonster):
     print("Choose an action:")
     print("1. Attack")
     print("2. Flee")
+    print("3. Swap Monsters")
     choice = input("Enter the number of your choice: ")
     if choice == "1":
        player_attack(monster, opponent)
@@ -100,6 +106,9 @@ def player_turn(monster: BaseMonster, opponent: BaseMonster):
         #     print(f"{monster.name} successfully dodged the attack!")
         # else:
         #     print(f"{monster.name} failed to dodge the attack.")
+    elif choice == "3":
+        monster = player.swap_monster_battle(currently_active=monster)
+        print(f"You switched to {monster.name}!")
     else:
         print("Invalid choice. Skipping turn.")
 
@@ -126,10 +135,10 @@ def player_attack(player_monster: BaseMonster, opponent: BaseMonster):
 
 def ai_turn(player_monster: BaseMonster, ai_monster: BaseMonster):
     print("-----------------------------")
-    print(f"{ai_monster.name} is taking its turn.")
+    print(f"Enemy {ai_monster.name} is taking its turn.")
     if ai_monster.attacks:
         selected_attack = choice(ai_monster.attacks)
-        print(f"{ai_monster.name} chooses to use {selected_attack.name}.")
+        print(f"Enemy {ai_monster.name} chooses to use {selected_attack.name}.")
         if selected_attack.category == "physical":
             ai_monster.attack_enemy(selected_attack, player_monster)
         elif selected_attack.category == "special":
@@ -137,7 +146,7 @@ def ai_turn(player_monster: BaseMonster, ai_monster: BaseMonster):
         else:
             ai_monster.attack_status(selected_attack, player_monster)
     else:
-        print(f"{ai_monster.name} has no attacks to use.")
+        print(f"Enemy {ai_monster.name} has no attacks to use.")
 
 def check_status_effects(monster: BaseMonster, opponent: BaseMonster):
     if monster.status_effect in {StatusEffect.CONFUSION, StatusEffect.SLEEP, StatusEffect.FREEZE}:
@@ -162,33 +171,83 @@ def check_status_effects(monster: BaseMonster, opponent: BaseMonster):
         opponent.heal(leech_seed_damage)
 
 
+def battle_trainers(player: Player, opponent: Trainer):
+    print("-----------------------------")
+    print(f"You are battling against {opponent.name}!")
+    for idx, monster in enumerate(opponent.team):
+        print(f"{idx + 1}. {monster.name} (Level {monster.level})")
+
+    player_selected_monster = player.team[0] 
+    opponent_selected_monster = opponent.team[0]  
+    print(f"\n{player.name} sends out {player_selected_monster.name}!")
+    print(f"{opponent.name} sends out {opponent_selected_monster.name}!")
+    while not player.is_defeated() and not opponent.is_defeated():
+        battle(player_monster=player_selected_monster, ai_monster=opponent_selected_monster, player=player)
+        if not player_selected_monster.is_alive() and any(mon.is_alive() for mon in player.team):
+            print(f"{player_selected_monster.name} has fainted! Choose another monster from your team.")
+            player_selected_monster = select_after_faint(player)
+        if not opponent_selected_monster.is_alive() and any(mon.is_alive() for mon in opponent.team):
+            print(f"{opponent_selected_monster.name} has fainted!")
+            opponent_selected_monster = next(mon for mon in opponent.team if mon.is_alive())
+            print(f"{opponent.name} sends out {opponent_selected_monster.name}!")
+
+    if player.is_defeated():
+        print(f"Game Over! {opponent.name} wins the battle!")
+    else:
+        print(f"Congratulations! You defeated {opponent.name}!")
+
+
+
+def select_after_faint(player: Player) -> BaseMonster:
+    for idx, monster in enumerate(player.team):
+        if monster.is_alive():
+            print(f"{idx + 1}. {monster.name} (Level {monster.level})")
+    choice = input("Enter the number of the monster you want to switch to: ")
+    try:
+        monster_idx = int(choice) - 1
+        if 0 <= monster_idx < len(player.team) and player.team[monster_idx].is_alive():
+            player_selected_monster = player.team[monster_idx]
+            print(f"You switched to {player_selected_monster.name}!")
+            return player_selected_monster
+        else:
+            print("Invalid choice. Automatically switching to the next available monster.")
+            for monster in player.team:
+                if monster.is_alive():
+                    player_selected_monster = monster
+                    print(f"You switched to {player_selected_monster.name}!")
+                    return player_selected_monster
+    except ValueError:
+        print("Invalid input. Automatically switching to the next available monster.")
+        for monster in player.team:
+            if monster.is_alive():
+                player_selected_monster = monster
+                print(f"You switched to {player_selected_monster.name}!")
+                return player_selected_monster
+            
 
 if __name__ == "__main__":
     # Example usage
-    monster_a = Squirtle(level=15)
-    # LOGGER.debug(f"Created player monster: {monster_a.name} at level {monster_a.level} with HP {monster_a.current_hp}/{monster_a.max_hp}")
-    # LOGGER.debug(f"Attacks: {[attack.name for attack in monster_a.attacks]}")
+    monster_a = Venusaur(level=50)
+    monster_b = Charizard(level=50)
+    monster_c = Blastoise(level=50)
 
-    monster_b = Charizard(level=16)
-    # LOGGER.debug(f"Created AI monster: {monster_b.name} at level {monster_b.level} with HP {monster_b.current_hp}/{monster_b.max_hp}")
-    # LOGGER.debug(f"Attacks: {[attack.name for attack in monster_b.attacks]}")
+    ash = Player(name="Ash")
+    ash.add_to_team(monster_a)
+    ash.add_to_team(monster_b)
+    ash.add_to_team(monster_c)
 
-    # LOGGER.debug(f"{monster_a.name}s attacks after leveling up: {[attack.name for attack in monster_a.attacks]}")
-    # LOGGER.debug(f"{monster_b.name}s attacks after leveling up: {[attack.name for attack in monster_b.attacks]}")
+    gary = Trainer(name="Gary")
+    monster_d = Venusaur(level=50)
+    monster_e = Charizard(level=50)
+    monster_f = Blastoise(level=50)
+    gary.team = [monster_d, monster_e, monster_f]
+    shuffle(gary.team)  # Shuffle opponent's team for added randomness
+
     print("-----------------------------")
     print("Welcome to the battle!")
-    print(f"You have chosen {monster_a.name} (Level {monster_a.level}) with HP {monster_a.current_hp}/{monster_a.max_hp}.")
-    print(f"Your opponent is {monster_b.name} (Level {monster_b.level}) with HP {monster_b.current_hp}/{monster_b.max_hp}.")
+    print(f"You are {ash.name} and your opponent is {gary.name}.")
+    print("Your team: " + ", ".join(f"{mon.name} (Level {mon.level})" for mon in ash.team))
+    print("Opponent's team: " + ", ".join(f"{mon.name} (Level {mon.level})" for mon in gary.team))
     print("Good luck and let the battle begin!")
 
-    exit_code = battle(monster_a, monster_b)
-    print("-----------------------------")
-    if exit_code == 0:
-        print(f"Congratulations! {monster_a.name} wins the battle!")
-    elif exit_code == 1:
-        print(f"Game Over! {monster_b.name} wins the battle!")
-    elif exit_code == 2:
-        print("It's a draw! Both monsters have fainted!")    
-    elif exit_code == 31:
-        print("You fled the battle... coward!")
-    time.sleep(3)  # Add a small delay before exiting
+    battle_trainers(ash, gary)

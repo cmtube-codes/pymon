@@ -346,13 +346,13 @@ class BaseMonster:
         power = max(1, int(attack.power))
 
         if attack.is_physical():
-            A = max(1, self.attack)
-            D = max(1, defender.defense)
+            atk = max(1, self.attack)
+            dfnse = max(1, defender.defense)
         else:
-            A = max(1, self.sp_attack)
-            D = max(1, defender.sp_defense)
+            atk = max(1, self.sp_attack)
+            dfnse = max(1, defender.sp_defense)
 
-        base = (((2 * level) / 5 + 2) * power * (A / D)) / 50 + 2
+        base = (((2 * level) / 5 + 2) * power * (atk / dfnse)) / 50 + 2
 
         # STAB
         stab = 1.5 if attack.typing in (self.type_primary, getattr(self, "type_secondary", None)) else 1.0
